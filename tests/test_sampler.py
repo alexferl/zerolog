@@ -2,10 +2,13 @@ import unittest
 from dataclasses import dataclass
 
 from zerolog import Level
-from zerolog.sampler import Sampler, BasicSampler, BurstSampler, RandomSampler
+from zerolog.sampler import BasicSampler, BurstSampler, RandomSampler, Sampler
 
 
 class TestSampler(unittest.TestCase):
+    def test_zero_basic_sampler(self):
+        self.assertFalse(BasicSampler(0).sample(Level.DebugLevel))
+
     def test_samplers(self):
         @dataclass
         class TestCase:
@@ -20,9 +23,7 @@ class TestSampler(unittest.TestCase):
             TestCase("basic_sampler_5", BasicSampler(5), 100, 20, 20),
             TestCase("random_sampler", RandomSampler(5), 100, 10, 30),
             TestCase("burst_sampler", BurstSampler(20, 1), 100, 20, 20),
-            TestCase(
-                "burst_sampler_next", BurstSampler(20, 1, BasicSampler(5)), 120, 40, 40
-            ),
+            TestCase("burst_sampler_next", BurstSampler(20, 1, BasicSampler(5)), 120, 40, 40),
         ]
 
         for t in tests:

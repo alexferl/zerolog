@@ -1,8 +1,8 @@
 import json
+from collections.abc import Callable
 from datetime import datetime
-from functools import partial
 from inspect import Traceback
-from typing import Any, Dict, Callable
+from typing import Any
 
 from .constants import TimeFormatRFC3339Ms
 from .internal.util.atomic import Int
@@ -33,7 +33,7 @@ _MessageFieldName = "message"
 # _ExceptionFieldName is the field name used for exception fields.
 _ExceptionFieldName = "exception"
 
-# _CallerFieldName is the field name used for caller field.
+# _CallerFieldName is the field name used for the caller field.
 _CallerFieldName = "caller"
 
 # _CallerSkipFrameCount is the number of stack frames to skip to find the caller.
@@ -45,7 +45,7 @@ def _caller_marshal_func(tb: Traceback) -> str:
 
 
 # _CallerMarshalFunc allows customization of global caller marshaling
-_CallerMarshalFunc = _caller_marshal_func
+_CallerMarshalFunc: Callable[[Traceback], str] = _caller_marshal_func
 
 # _ExceptionStackFieldName is the field name used for exception stacks.
 _ExceptionStackFieldName = "stack"
@@ -59,10 +59,10 @@ def _exception_marshal_func(e: Exception) -> Any:
 
 
 # _ExceptionMarshalFunc allows customization of global exception marshaling
-_ExceptionMarshalFunc = _exception_marshal_func
+_ExceptionMarshalFunc: Callable[[Exception], Any] = _exception_marshal_func
 
 # _AnyMarshalFunc allows customization of any marshaling.
-_AnyMarshalFunc = json.dumps
+_AnyMarshalFunc: Callable[[Any], Any] = json.dumps
 
 # _TimeFieldFormat defines the time format of the time field type. If set to
 # TimeFormatUnix, TimeFormatUnixMs or TimeFormatUnixMicro the time is formatted as a UNIX
@@ -70,8 +70,13 @@ _AnyMarshalFunc = json.dumps
 # TimeFormatRFC3339Micro the time is formatted as a RFC3339 date string.
 _TimeFieldFormat = TimeFormatRFC3339Ms
 
+
+def _timestamp_func() -> datetime:
+    return datetime.now().astimezone()
+
+
 # _TimestampFunc defines the function called to generate a timestamp.
-_TimestampFunc = partial(datetime.now, datetime.now().astimezone().tzinfo)
+_TimestampFunc: Callable[[], datetime] = _timestamp_func
 
 # _ExceptionHandler is called whenever zerolog fails to write an event on its
 # output. If not set, an error is printed on the stderr. This handler must
@@ -80,7 +85,7 @@ _ExceptionHandler: Callable[[Exception], None] | None = None
 
 # _LevelColors are used by ConsoleWriter's console_default_format_level to color
 # log levels.
-_LevelColors: Dict[Level, int] = {
+_LevelColors: dict[Level, int] = {
     Level.TraceLevel: 34,  # blue
     Level.DebugLevel: 0,
     Level.InfoLevel: 32,  # green
@@ -91,7 +96,7 @@ _LevelColors: Dict[Level, int] = {
 
 # _FormattedLevels are used by ConsoleWriter's console_default_format_level
 # for a short level name.
-_FormattedLevels: Dict[Level, str] = {
+_FormattedLevels: dict[Level, str] = {
     Level.TraceLevel: "TRC",
     Level.DebugLevel: "DBG",
     Level.InfoLevel: "INF",
@@ -108,7 +113,7 @@ __disable_sampling = Int(0)
 # values is raised, all Loggers will use at least this value.
 #
 # To globally disable logs, set global_level to Disabled.
-def _set_global_level(lvl: Level):
+def _set_global_level(lvl: Level) -> None:
     __g_level.store(lvl)
 
 
@@ -118,11 +123,8 @@ def _global_level() -> Level:
 
 
 # _disable_sampling will disable sampling in all Loggers if true.
-def _disable_sampling(v: bool):
-    i = 0
-    if v:
-        i = 1
-    __disable_sampling.store(i)
+def _disable_sampling(v: bool) -> None:
+    __disable_sampling.store(1 if v else 0)
 
 
 def _sampling_disabled() -> bool:

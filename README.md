@@ -1,4 +1,4 @@
-# zerolog [![codecov](https://codecov.io/gh/alexferl/zerolog/graph/badge.svg?token=UlzN4ouBZv)](https://codecov.io/gh/alexferl/zerolog)
+# zerolog [![test](https://github.com/alexferl/zerolog/actions/workflows/test.yaml/badge.svg)](https://github.com/alexferl/zerolog/actions/workflows/test.yaml) [![Coverage Status](https://coveralls.io/repos/github/alexferl/zerolog/badge.svg?branch=master)](https://coveralls.io/github/alexferl/zerolog?branch=master)
 
 Python logging with zero setup JSON output.
 
@@ -8,6 +8,9 @@ To keep the code base and the API simple, zerolog focuses on efficient structure
 
 ## Getting started
 ### Install
+
+zerolog requires Python 3.11 or newer.
+
 ```shell
 pip install python-zerolog
 ```
@@ -55,7 +58,7 @@ You can log exceptions using the `exc` method.
 from zerolog import log
 
 try:
-    1/0
+    1 / 0
 except Exception as e:
     log.exc(e).msg("uh oh")
 
@@ -81,7 +84,7 @@ def main():
 
 
 def inner():
-    1/0
+    1 / 0
 
 
 def middle():
@@ -111,6 +114,8 @@ log.fatal().msg("this is very bad")
 To log a human-friendly, colorized output, use `zerolog.ConsoleWriter`:
 
 ```python
+import sys
+
 import zerolog
 from zerolog import log
 
@@ -123,6 +128,8 @@ log.info().str("foo", "bar").msg("Hello World")
 
 To customize the configuration and formatting:
 ```python
+import sys
+
 import zerolog
 
 output = zerolog.ConsoleWriter(out=sys.stdout.buffer, time_format=zerolog.TimeFormatRFC3339)
@@ -160,9 +167,7 @@ from zerolog import log
 # Other levels are not sampled.
 sampled = log.sample(
     zerolog.LevelSampler(
-        debug_sampler=BurstSampler(
-            burst=5, period=1, next_sampler=zerolog.BasicSampler(n=100)
-        )
+        debug_sampler=zerolog.BurstSampler(burst=5, period=1, next_sampler=zerolog.BasicSampler(n=100))
     )
 )
 sampled.debug().msg("hello world")
@@ -175,6 +180,7 @@ sampled.debug().msg("hello world")
 ```python
 import zerolog
 from zerolog import log
+
 
 class SeverityHook:
     def run(self, e: zerolog.Event, lvl: zerolog.Level, msg: str):
@@ -233,7 +239,47 @@ Some settings can be changed and will be applied to all loggers:
 * `time`: Adds a field with time formatted with `zerolog.TimeFieldFormat`.
 * `any`: Uses `zerolog.AnyMarshalFunc` to marshal the value.
 
-Most fields are also available in the list format (`strs` for `List[str]`, `bools` for `List[bool]` etc.)
+Most fields are also available in the list format (`strs` for `list[str]`, `bools` for `list[bool]` etc.)
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/).
+
+```shell
+git clone https://github.com/alexferl/zerolog.git
+cd zerolog
+make dev
+```
+
+Run the test suite with `make test`, coverage with `make cover`, linting with
+`make lint`, type checks with `make type`, and dependency auditing with
+`make audit`.
+
+## Security
+
+zerolog writes JSON with a dedicated encoder that escapes control characters,
+quotes, and backslashes. `ConsoleWriter` quotes and escapes field values that
+contain spaces or control characters, preventing log injection in console
+output. The only runtime dependency is `python-dateutil`.
+
+## Releasing
+
+Update `VERSION` and `CHANGELOG.md`, commit the changes, then tag and push the
+release:
+
+```shell
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The `publish` workflow verifies that the tag matches `VERSION`, builds the
+package, and uploads it to PyPI using trusted publishing. Configure a trusted
+publisher on PyPI for this repository, workflow `publish.yaml`, and environment
+`pypi` before the first release.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Credits
 

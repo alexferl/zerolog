@@ -1,11 +1,12 @@
-.PHONY: help dev lock test cover cover-html fmt type pre-commit
+.DEFAULT_GOAL := help
 
-.DEFAULT: help
+.PHONY: help dev build test cover cover-html fmt lint type pre-commit audit check-uv
+
 help:
 	@echo "make dev"
 	@echo "	prepare development environment"
-	@echo "make lock"
-	@echo "	lock requirements"
+	@echo "make build"
+	@echo "	build application"
 	@echo "make test"
 	@echo "	run tests"
 	@echo "make cover"
@@ -13,38 +14,54 @@ help:
 	@echo "make cover-html"
 	@echo "	run tests, coverage and open HTML report"
 	@echo "make fmt"
-	@echo "	run black code formatter"
+	@echo "	run ruff linter and formatter"
+	@echo "make lint"
+	@echo "	run ruff linter and formatter checks"
 	@echo "make type"
 	@echo "	run mypy static type checker"
 	@echo "make pre-commit"
 	@echo "	run pre-commit hooks"
+	@echo "make audit"
+	@echo "	audit dependencies for vulnerabilities"
 
-dev:
-	pipenv install --dev
-	pipenv run pre-commit install
+check-uv:
+ifeq (, $(shell which uv))
+	$(error "uv not in $(PATH), uv (https://docs.astral.sh/uv/) is required")
+endif
 
-lock:
-	pipenv lock
-	pipenv requirements > requirements.txt
-	pipenv requirements --dev > requirements-dev.txt
+dev: check-uv
+	uv sync --all-extras --dev
+	uv run pre-commit install
+
+build:
+	uv build
 
 test:
-	pipenv run test
+	uv run python -m unittest
 
 cover:
-	pipenv run coverage run -m unittest
-	pipenv run coverage report -m
+	uv run coverage run -m unittest
+	uv run coverage report -m
 
 cover-html:
-	pipenv run coverage run -m unittest
-	pipenv run coverage html
+	uv run coverage run -m unittest
+	uv run coverage html
 	open htmlcov/index.html
 
 fmt:
-	pipenv run black .
+	uv run ruff check --fix
+	uv run ruff format
+
+lint:
+	uv run ruff check
+	uv run ruff format --check
 
 type:
-	pipenv run mypy zerolog
+	uv run mypy .
 
 pre-commit:
-	pipenv run pre-commit
+	uv run pre-commit run --all-files
+
+audit:
+	uv lock --check
+	uv audit

@@ -17,6 +17,14 @@ class TestLog(unittest.TestCase):
         want = "{}\n"
         self.assertEqual(want, got)
 
+    def test_print_multiple_args(self):
+        out = io.BytesIO()
+        log = zerolog.new(out)
+        log.print("hello", " ", "world")
+        got = decode_if_binary_to_string(out.read())
+        want = '{"level":"debug","message":"hello world"}\n'
+        self.assertEqual(want, got)
+
     def test_one_field(self):
         out = io.BytesIO()
         log = zerolog.new(out)
@@ -52,9 +60,7 @@ class TestLog(unittest.TestCase):
     def test_standard_fields(self):
         out = io.BytesIO()
         log = zerolog.new(out)
-        log.log().str("foo", "bar").int("n", 123).float("f", 1.23).bool(
-            "b", True
-        ).send()
+        log.log().str("foo", "bar").int("n", 123).float("f", 1.23).bool("b", True).send()
         got = decode_if_binary_to_string(out.read())
         want = '{"foo":"bar","n":123,"f":1.23,"b":true}\n'
         self.assertEqual(want, got)
@@ -62,9 +68,9 @@ class TestLog(unittest.TestCase):
     def test_standard_fields_lists(self):
         out = io.BytesIO()
         log = zerolog.new(out)
-        log.log().strs("foo", ["bar", "quux"]).ints("n", [123, 456]).floats(
-            "f", [1.23, 4.56]
-        ).bools("b", [True, False]).send()
+        log.log().strs("foo", ["bar", "quux"]).ints("n", [123, 456]).floats("f", [1.23, 4.56]).bools(
+            "b", [True, False]
+        ).send()
         got = decode_if_binary_to_string(out.read())
         want = '{"foo":["bar","quux"],"n":[123,456],"f":[1.23,4.56],"b":[true,false]}\n'
         self.assertEqual(want, got)
@@ -96,9 +102,7 @@ class TestLog(unittest.TestCase):
                 zerolog.TimeFieldFormat = t.fmt
                 out = io.BytesIO()
                 log = zerolog.new(out)
-                log.log().time(
-                    "dt", datetime.datetime(2006, 1, 2, tzinfo=datetime.UTC)
-                ).send()
+                log.log().time("dt", datetime.datetime(2006, 1, 2, tzinfo=datetime.UTC)).send()
                 got = decode_if_binary_to_string(out.read())
                 want = f'{{"dt":"{t.out}"}}\n'
                 self.assertEqual(want, got)
@@ -124,9 +128,7 @@ class TestLog(unittest.TestCase):
                 zerolog.TimeFieldFormat = t.fmt
                 out = io.BytesIO()
                 log = zerolog.new(out)
-                log.log().time(
-                    "dt", datetime.datetime(2006, 1, 2, tzinfo=datetime.UTC)
-                ).send()
+                log.log().time("dt", datetime.datetime(2006, 1, 2, tzinfo=datetime.UTC)).send()
                 got = decode_if_binary_to_string(out.read())
                 want = f'{{"dt":{t.out}}}\n'
                 self.assertEqual(want, got)
@@ -139,9 +141,7 @@ class TestLog(unittest.TestCase):
             zerolog.TimeFieldFormat = "%Y/%m/%d"
             out = io.BytesIO()
             log = zerolog.new(out)
-            log.log().time(
-                "dt", datetime.datetime(2006, 1, 2, tzinfo=datetime.UTC)
-            ).send()
+            log.log().time("dt", datetime.datetime(2006, 1, 2, tzinfo=datetime.UTC)).send()
             got = decode_if_binary_to_string(out.read())
             want = '{"dt":"2006/01/02"}\n'
             self.assertEqual(want, got)

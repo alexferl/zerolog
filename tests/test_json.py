@@ -47,7 +47,7 @@ class TestEncoder(unittest.TestCase):
             TestCase("\x1e", '"\\u001e"'),
             TestCase("\x1f", '"\\u001f"'),
             TestCase("✭", '"✭"'),
-            TestCase("foo\xc2\x7fbar", '"fooÂ\u007fbar"'),  # invalid sequence
+            TestCase("foo\xc2\x7fbar", '"fooÂ\\u007fbar"'),  # non-ASCII followed by a control character
             TestCase("ascii", '"ascii"'),
             TestCase('"a', '"\\"a"'),
             TestCase('foo"bar"baz', '"foo\\"bar\\"baz"'),

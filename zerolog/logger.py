@@ -1,8 +1,12 @@
+from __future__ import annotations
+
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, IO, List
+from typing import IO, Any
 
 import zerolog
+
 from .context import Context
 from .encoder_json import enc
 from .event import Event, _new_event
@@ -18,26 +22,25 @@ from .sampler import Sampler
 # you may consider a sync wrapper.
 @dataclass
 class Logger:
-    _w: IO | None
+    _w: IO[bytes] | None
     _level: Level = Level.DebugLevel
     _sampler: Sampler | None = None
     _context: bytes = b""
-    _hooks: List[Hook] = field(default_factory=lambda: [])
+    _hooks: list[Hook] = field(default_factory=list)
     _stack: bool = False
 
-    def output(self, w: IO) -> "Logger":
-        l: Logger = new(w)
-        l._level = self._level
-        l._sampler = self._sampler
-        l._stack = self._stack
+    def output(self, w: IO[bytes]) -> Logger:
+        logger: Logger = new(w)
+        logger._level = self._level
+        logger._sampler = self._sampler
+        logger._stack = self._stack
         if len(self._hooks) > 0:
-            l._hooks = self._hooks
-        if self._context is not None:
-            l._context = self._context
-        return l
+            logger._hooks = self._hooks
+        logger._context = self._context
+        return logger
 
     # level creates a child logger with the minimum accepted level set to level.
-    def level(self, lvl: Level) -> "Logger":
+    def level(self, lvl: Level) -> Logger:
         self._level = lvl
         return self
 
@@ -46,7 +49,7 @@ class Logger:
         return self._level
 
     # Sample returns a logger with the s sampler.
-    def sample(self, s: Sampler) -> "Logger":
+    def sample(self, s: Sampler) -> Logger:
         self._sampler = s
         return self
 
@@ -64,7 +67,7 @@ class Logger:
         return Context(self)
 
     # hook returns a logger with the h Hook.
-    def hook(self, h: Hook) -> "Logger":
+    def hook(self, h: Hook) -> Logger:
         self._hooks.append(h)
         return self
 
@@ -127,14 +130,14 @@ class Logger:
                 return self.info()
             case Level.WarnLevel:
                 return self.warn()
-            case lvl.ErrorLevel:
+            case Level.ErrorLevel:
                 return self.error()
-            case lvl.FatalLevel:
+            case Level.FatalLevel:
                 return self.new_event(Level.FatalLevel, None)
-            case lvl.NoLevel:
+            case Level.NoLevel:
                 return self.log()
-            case lvl.Disabled:
-                return
+            case Level.Disabled:
+                return None
             case _:
                 return self.new_event(lvl, None)
 
@@ -146,10 +149,10 @@ class Logger:
         return self.new_event(Level.NoLevel, None)
 
     # print sends a log event using debug level and no extra field.
-    def print(self, *args: Any):
+    def print(self, *args: Any) -> None:
         e = self.debug()
         if e and e.enabled():
-            e.msg("".join(map(str, args[0])))
+            e.msg("".join(map(str, args)))
 
     def new_event(self, lvl: Level, done: Callable[[str], None] | None) -> Event | None:
         enabled = self._should(lvl)
@@ -171,10 +174,10 @@ class Logger:
             return False
         if lvl < self._level or lvl < zerolog.global_level():
             return False
-        if self._sampler is not None and zerolog.sampling_disabled is False:
+        if self._sampler is not None and not zerolog.sampling_disabled():
             return self._sampler.sample(lvl)
         return True
 
 
-def new(w: IO | Any | None) -> Logger:
+def new(w: IO[bytes] | Any | None) -> Logger:
     return Logger(w)

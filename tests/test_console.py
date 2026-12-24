@@ -2,7 +2,7 @@ import datetime
 import io
 import os
 import unittest
-from typing import Any, Dict, IO
+from typing import IO, Any
 
 import zerolog
 from zerolog import time
@@ -12,13 +12,7 @@ class TestConsoleLogger(unittest.TestCase):
     def test_numbers(self):
         buf = io.BytesIO()
         log = zerolog.new(zerolog.ConsoleWriter(out=buf, no_color=True))
-        (
-            log.info()
-            .float("float", 1.23)
-            .int("small", 123)
-            .int("big", 1152921504606846976)
-            .msg("msg")
-        )
+        (log.info().float("float", 1.23).int("small", 123).int("big", 1152921504606846976).msg("msg"))
         got = buf.read().decode().strip()
         want = "None INF msg big=1152921504606846976 float=1.23 small=123"
         self.assertEqual(want, got)
@@ -64,9 +58,7 @@ class TestConsoleWriter(unittest.TestCase):
         w = zerolog.ConsoleWriter(out=buf, no_color=True)
 
         d = datetime.datetime.fromtimestamp(0, datetime.UTC)
-        w.write(
-            f'{{"time": "{d}", "level": "debug", "message": "Foobar", "foo": "bar"}}'.encode()
-        )
+        w.write(f'{{"time": "{d}", "level": "debug", "message": "Foobar", "foo": "bar"}}'.encode())
 
         want = f"{d.strftime(time.Kitchen)} DBG Foobar foo=bar\n"
         got = buf.read().decode()
@@ -78,13 +70,9 @@ class TestConsoleWriter(unittest.TestCase):
             zerolog.TimeFieldFormat = zerolog.TimeFormatUnix
 
             buf = io.BytesIO()
-            w = zerolog.ConsoleWriter(
-                out=buf, time_format=time.StampMicro, no_color=True
-            )
+            w = zerolog.ConsoleWriter(out=buf, time_format=time.StampMicro, no_color=True)
 
-            w.write(
-                b'{"time": 1234, "level": "debug", "message": "Foobar", "foo": "bar"}'
-            )
+            w.write(b'{"time": 1234, "level": "debug", "message": "Foobar", "foo": "bar"}')
 
             ts = datetime.datetime.fromtimestamp(1234).strftime(time.StampMicro)
             want = f"{ts} DBG Foobar foo=bar\n"
@@ -99,7 +87,7 @@ class TestConsoleWriter(unittest.TestCase):
 
         w.write(b'{"level": "debug", "foo": "bar"}')
 
-        want = f"None DBG foo=bar\n"
+        want = "None DBG foo=bar\n"
         got = buf.read().decode()
         self.assertEqual(want, got)
 
@@ -109,7 +97,7 @@ class TestConsoleWriter(unittest.TestCase):
 
         w.write(b'{"message": "Foobar", "foo": "bar"}')
 
-        want = f"None ??? Foobar foo=bar\n"
+        want = "None ??? Foobar foo=bar\n"
         got = buf.read().decode()
         self.assertEqual(want, got)
 
@@ -119,7 +107,7 @@ class TestConsoleWriter(unittest.TestCase):
 
         w.write(b'{"level": "warn", "message": "Foobar", "foo": "bar"}')
 
-        want = f"\x1b[90mNone\x1b[0m \x1b[33mWRN\x1b[0m \x1b[1mFoobar\x1b[0m \x1b[36mfoo=\x1b[0mbar\n"
+        want = "\x1b[90mNone\x1b[0m \x1b[33mWRN\x1b[0m \x1b[1mFoobar\x1b[0m \x1b[36mfoo=\x1b[0mbar\n"
         got = buf.read().decode()
         self.assertEqual(want, got)
 
@@ -146,9 +134,7 @@ class TestConsoleWriter(unittest.TestCase):
 
         ts = datetime.datetime.fromtimestamp(0, datetime.UTC)
         d = ts.strftime(time.RFC3339)
-        w.write(
-            f'{{"time": "{d}", "level": "debug", "message": "Foobar", "foo": "bar", "caller": "{path}"}}'.encode()
-        )
+        w.write(f'{{"time": "{d}", "level": "debug", "message": "Foobar", "foo": "bar", "caller": "{path}"}}'.encode())
 
         want = f"{ts.strftime(time.Kitchen)} DBG foo/bar.py > Foobar foo=bar\n"
         got = buf.read().decode()
@@ -158,11 +144,29 @@ class TestConsoleWriter(unittest.TestCase):
         buf = io.BytesIO()
         w = zerolog.ConsoleWriter(out=buf, no_color=True)
 
-        w.write(
-            '{"level": "debug", "message": "Foobar", "foo": [1, 2, 3], "bar": true}'.encode()
-        )
+        w.write(b'{"level": "debug", "message": "Foobar", "foo": [1, 2, 3], "bar": true}')
 
-        want = f"None DBG Foobar bar=True foo=[1, 2, 3]\n"
+        want = "None DBG Foobar bar=True foo=[1, 2, 3]\n"
+        got = buf.read().decode()
+        self.assertEqual(want, got)
+
+    def test_write_quotes_unsafe_string_fields(self):
+        buf = io.BytesIO()
+        w = zerolog.ConsoleWriter(out=buf, no_color=True, parts_order=["message"])
+
+        w.write(b'{"message": "msg", "foo": "hello world"}')
+
+        want = 'msg foo="hello world"\n'
+        got = buf.read().decode()
+        self.assertEqual(want, got)
+
+    def test_write_escapes_control_characters_in_fields(self):
+        buf = io.BytesIO()
+        w = zerolog.ConsoleWriter(out=buf, no_color=True, parts_order=["message"])
+
+        w.write(b'{"message": "msg", "foo": "a\\nb"}')
+
+        want = 'msg foo="a\\nb"\n'
         got = buf.read().decode()
         self.assertEqual(want, got)
 
@@ -182,13 +186,11 @@ class TestConsoleWriterConfig(unittest.TestCase):
 
     def test_set_parts_order(self):
         buf = io.BytesIO()
-        w = zerolog.ConsoleWriter(
-            out=buf, no_color=True, parts_order=["message", "level"]
-        )
+        w = zerolog.ConsoleWriter(out=buf, no_color=True, parts_order=["message", "level"])
 
-        w.write('{"level": "info", "message": "Foobar"}'.encode())
+        w.write(b'{"level": "info", "message": "Foobar"}')
 
-        want = f"Foobar INF\n"
+        want = "Foobar INF\n"
         got = buf.read().decode()
         self.assertEqual(want, got)
 
@@ -200,7 +202,7 @@ class TestConsoleWriterConfig(unittest.TestCase):
         d = ts.strftime(time.RFC3339)
         w.write(f'{{"time": "{d}", "level": "info", "message": "Foobar"}}'.encode())
 
-        want = f"INF Foobar\n"
+        want = "INF Foobar\n"
         got = buf.read().decode()
         self.assertEqual(want, got)
 
@@ -208,16 +210,14 @@ class TestConsoleWriterConfig(unittest.TestCase):
         buf = io.BytesIO()
         w = zerolog.ConsoleWriter(out=buf, no_color=True, fields_exclude=["foo"])
 
-        w.write(
-            '{"level": "info", "message": "Foobar", "foo": "bar", "baz": "quux"}'.encode()
-        )
+        w.write(b'{"level": "info", "message": "Foobar", "foo": "bar", "baz": "quux"}')
 
-        want = f"None INF Foobar baz=quux\n"
+        want = "None INF Foobar baz=quux\n"
         got = buf.read().decode()
         self.assertEqual(want, got)
 
     def test_set_format_extra(self):
-        def format_extra(evt: Dict[str, Any], buf: IO):
+        def format_extra(evt: dict[str, Any], buf: IO):
             buf.write(b"\nAdditional stacktrace")
 
         buf = io.BytesIO()
@@ -228,15 +228,15 @@ class TestConsoleWriterConfig(unittest.TestCase):
             format_extra=format_extra,
         )
 
-        w.write('{"level": "info", "message": "Foobar"}'.encode())
+        w.write(b'{"level": "info", "message": "Foobar"}')
 
-        want = f"INF Foobar\nAdditional stacktrace\n"
+        want = "INF Foobar\nAdditional stacktrace\n"
         got = buf.read().decode()
         self.assertEqual(want, got)
 
     def test_set_format_prepare(self):
-        def format_prepare(evt: Dict[str, Any]):
-            evt["message"] = f'msg={evt["message"]}'
+        def format_prepare(evt: dict[str, Any]):
+            evt["message"] = f"msg={evt['message']}"
 
         buf = io.BytesIO()
         w = zerolog.ConsoleWriter(
@@ -246,8 +246,8 @@ class TestConsoleWriterConfig(unittest.TestCase):
             format_prepare=format_prepare,
         )
 
-        w.write('{"level": "info", "message": "Foobar"}'.encode())
+        w.write(b'{"level": "info", "message": "Foobar"}')
 
-        want = f"INF msg=Foobar\n"
+        want = "INF msg=Foobar\n"
         got = buf.read().decode()
         self.assertEqual(want, got)

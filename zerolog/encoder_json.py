@@ -1,4 +1,5 @@
 import zerolog.internal.json as json
+
 from .encoder import Encoder
 
 enc: Encoder = json.Encoder()
