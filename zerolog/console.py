@@ -1,14 +1,18 @@
+from __future__ import annotations
+
 import enum
 import json
 import os
 import sys
+from collections.abc import Callable
 from datetime import datetime
-from typing import Any, Callable, Dict, IO, List
+from typing import IO, Any
 
 from dateutil.parser import parse
 
 import zerolog
 from zerolog import constants, time
+
 from .internal.util.time import convert_offset
 from .level import parse_level
 
@@ -38,12 +42,12 @@ _console_default_time_format = time.Kitchen
 class ConsoleWriter:
     def __init__(
         self,
-        out: IO = sys.stdout.buffer,
+        out: IO[bytes] = sys.stdout.buffer,
         no_color: bool = False,
         time_format: str = _console_default_time_format,
-        parts_order: List[str] | None = None,
-        parts_exclude: List[str] | None = None,
-        fields_exclude: List[str] | None = None,
+        parts_order: list[str] | None = None,
+        parts_exclude: list[str] | None = None,
+        fields_exclude: list[str] | None = None,
         format_timestamp: Formatter | None = None,
         format_level: Formatter | None = None,
         format_caller: Formatter | None = None,
@@ -52,9 +56,9 @@ class ConsoleWriter:
         format_field_value: Formatter | None = None,
         format_exc_field_name: Formatter | None = None,
         format_exc_field_value: Formatter | None = None,
-        format_extra: Callable[[Dict[str, Any], IO], None] | None = None,
-        format_prepare: Callable[[Dict[str, Any]], None] | None = None,
-    ):
+        format_extra: Callable[[dict[str, Any], IO[bytes]], None] | None = None,
+        format_prepare: Callable[[dict[str, Any]], None] | None = None,
+    ) -> None:
         # out is the output destination.
         self.out = out
         # no_color disables the colorized output.
@@ -84,7 +88,7 @@ class ConsoleWriter:
         if len(self.parts_order) == 0:
             self.parts_order = console_default_parts_order()
 
-        evt = json.loads(p)
+        evt: dict[str, Any] = json.loads(p)
 
         if self.format_prepare is not None:
             self.format_prepare(evt)
@@ -98,17 +102,15 @@ class ConsoleWriter:
             self.format_extra(evt, self.out)
 
         self.out.write(b"\n")
-        if hasattr(self.out, "seek"):
-            self.out.seek(0)
 
         self._wrote_first_part = False
 
         return len(p)
 
     # _write_fields appends formatted key-value pairs to buf.
-    def _write_fields(self, evt: Dict[str, Any], buf: IO):
+    def _write_fields(self, evt: dict[str, Any], buf: IO[bytes]) -> None:
         fields = []
-        for field in evt.keys():
+        for field in evt:
             is_excluded = False
             for excluded in self.fields_exclude:
                 if field == excluded:
@@ -118,7 +120,12 @@ class ConsoleWriter:
                 continue
 
             match field:
-                case zerolog.LevelFieldName | zerolog.TimestampFieldName | zerolog.MessageFieldName | zerolog.CallerFieldName:
+                case (
+                    zerolog.LevelFieldName
+                    | zerolog.TimestampFieldName
+                    | zerolog.MessageFieldName
+                    | zerolog.CallerFieldName
+                ):
                     continue
             fields.append(field)
 
@@ -150,18 +157,14 @@ class ConsoleWriter:
                     fn = console_default_format_field_name(self.no_color)
                 else:
                     fn = self.format_field_name
-                if self.format_field_value is None:
-                    fv = console_default_format_field_value
-                else:
-                    fv = self.format_field_value
+                fv = console_default_format_field_value if self.format_field_value is None else self.format_field_value
 
             buf.write(fn(field).encode())
 
             match val := evt[field]:
                 case str():
                     if needs_quote(val):
-                        # TODO: escape?
-                        buf.write(fv(val).encode())
+                        buf.write(fv(json.dumps(val, ensure_ascii=False)).encode())
                     else:
                         buf.write(fv(val).encode())
                 case int():
@@ -170,16 +173,14 @@ class ConsoleWriter:
                     try:
                         b = zerolog.AnyMarshalFunc(val)
                         buf.write(fv(b).encode())
-                    except Exception as e:
-                        buf.write(
-                            _colorize("[error: %v]", Colors.RED, self.no_color).encode()
-                        )
+                    except Exception as exc:
+                        buf.write(_colorize(f"[error: {exc}]", Colors.RED, self.no_color).encode())
 
             if i < len(fields) - 1:  # Skip space for last field
                 buf.write(b" ")
 
     # _write_part appends a formatted part to buf.
-    def _write_part(self, buf: IO, evt: Dict[str, Any], p: str):
+    def _write_part(self, buf: IO[bytes], evt: dict[str, Any], p: str) -> None:
         if len(self.parts_exclude) > 0:
             for exclude in self.parts_exclude:
                 if exclude == p:
@@ -187,39 +188,26 @@ class ConsoleWriter:
 
         match p:
             case zerolog.LevelFieldName:
-                if self.format_level is None:
-                    f = console_default_format_level(self.no_color)
-                else:
-                    f = self.format_level
+                f = console_default_format_level(self.no_color) if self.format_level is None else self.format_level
             case zerolog.TimestampFieldName:
                 if self.format_timestamp is None:
-                    f = _console_default_format_timestamp(
-                        self.time_format, self.no_color
-                    )
+                    f = _console_default_format_timestamp(self.time_format, self.no_color)
                 else:
                     f = self.format_timestamp
             case zerolog.MessageFieldName:
                 if self.format_message is None:
-                    f = console_default_format_message(
-                        self.no_color, evt.get(zerolog.LevelFieldName)
-                    )
+                    f = console_default_format_message(self.no_color, evt.get(zerolog.LevelFieldName))
                 else:
                     f = self.format_message
             case zerolog.CallerFieldName:
-                if self.format_caller is None:
-                    f = console_default_format_caller(self.no_color)
-                else:
-                    f = self.format_caller
+                f = console_default_format_caller(self.no_color) if self.format_caller is None else self.format_caller
             case _:
-                if self.format_field_value is None:
-                    f = console_default_format_field_value
-                else:
-                    f = self.format_field_value
+                f = console_default_format_field_value if self.format_field_value is None else self.format_field_value
 
-        s = f(evt.get(p, None))
-        if s is not None and len(s) > 0:
+        s = f(evt.get(p))
+        if len(s) > 0:
             if self._wrote_first_part is True:
-                buf.write(b" ")  # // write space only if not the first part
+                buf.write(b" ")  # write space only if not the first part
             buf.write(s.encode())
             if self._wrote_first_part is False:
                 self._wrote_first_part = True
@@ -227,10 +215,7 @@ class ConsoleWriter:
 
 # needs_quote returns true when the string s should be quoted in output.
 def needs_quote(s: str) -> bool:
-    for i, _ in enumerate(s):
-        if s[i] < "\x20" or s[i] > "\x7e" or s[i] == " " or s[i] == "\\" or s[i] == '"':
-            return True
-    return False
+    return any(ord(ch) < 0x20 or ord(ch) > 0x7E or ch in ' \\"' for ch in s)
 
 
 # _colorize returns the string s wrapped in ANSI code c, unless disabled is true or c is 0.
@@ -245,7 +230,7 @@ def _colorize(s: Any, c: int, disabled: bool) -> str:
     return f"\x1b[{c}m{s}\x1b[0m"
 
 
-def console_default_parts_order() -> List[str]:
+def console_default_parts_order() -> list[str]:
     return [
         zerolog.TimestampFieldName,
         zerolog.LevelFieldName,
@@ -292,15 +277,12 @@ def console_default_format_level(no_color: bool) -> Formatter:
                 level = parse_level(i)
                 try:
                     fl = zerolog.FormattedLevels[level]
-                    l = _colorize(fl, zerolog.LevelColors[level], no_color)
+                    formatted = _colorize(fl, zerolog.LevelColors[level], no_color)
                 except KeyError:
-                    l = i.upper()[0:3]
+                    formatted = i.upper()[0:3]
             case _:
-                if i is None:
-                    l = "???"
-                else:
-                    l = i.upper()[0:3]
-        return l
+                formatted = "???" if i is None else i.upper()[0:3]
+        return formatted
 
     return fn
 
@@ -309,10 +291,8 @@ def console_default_format_caller(no_color: bool) -> Formatter:
     def fn(i: Any) -> str:
         if i is not None and len(i) > 0:
             rel = os.path.relpath(i, os.getcwd())
-            i = _colorize(rel, Colors.BOLD, no_color) + _colorize(
-                " >", Colors.CYAN, no_color
-            )
-        return i
+            return _colorize(rel, Colors.BOLD, no_color) + _colorize(" >", Colors.CYAN, no_color)
+        return ""
 
     return fn
 

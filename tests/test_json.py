@@ -1,10 +1,32 @@
 import unittest
 from dataclasses import dataclass
 
+import zerolog
 from zerolog.encoder_json import enc
 
 
 class TestEncoder(unittest.TestCase):
+    def test_append_any_marshal_error(self):
+        original = zerolog.AnyMarshalFunc
+
+        def fail(value):
+            raise ValueError("bad")
+
+        zerolog.AnyMarshalFunc = fail
+        try:
+            self.assertEqual(b'"marshaling error: bad"', enc.append_any(b"", object()))
+        finally:
+            zerolog.AnyMarshalFunc = original
+
+    def test_append_object_data(self):
+        self.assertEqual(b"", enc.append_object_data(b"", b""))
+        self.assertEqual(b'{"a":1}', enc.append_object_data(b"{", b'{"a":1}'))
+        self.assertEqual(b'{"x":1},"a":1}', enc.append_object_data(b'{"x":1}', b'{"a":1}'))
+        self.assertEqual(b'{"x":1},"a":1', enc.append_object_data(b'{"x":1}', b'"a":1'))
+
+    def test_append_key_empty_destination(self):
+        self.assertEqual(b'"foo":', enc.append_key(b"", "foo"))
+
     def test_append_string(self):
         @dataclass
         class TestCase:
@@ -47,7 +69,7 @@ class TestEncoder(unittest.TestCase):
             TestCase("\x1e", '"\\u001e"'),
             TestCase("\x1f", '"\\u001f"'),
             TestCase("✭", '"✭"'),
-            TestCase("foo\xc2\x7fbar", '"fooÂ\u007fbar"'),  # invalid sequence
+            TestCase("foo\xc2\x7fbar", '"fooÂ\\u007fbar"'),  # non-ASCII followed by a control character
             TestCase("ascii", '"ascii"'),
             TestCase('"a', '"\\"a"'),
             TestCase('foo"bar"baz', '"foo\\"bar\\"baz"'),

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import datetime
 import random
 from abc import abstractmethod
@@ -13,22 +15,19 @@ class Sampler(Protocol):
     # Sample returns true if the event should be part of the sample, false if
     # the event should be dropped.
     @abstractmethod
-    def sample(self, lvl: Level) -> bool:
-        pass
+    def sample(self, lvl: Level) -> bool: ...
 
 
 # RandomSampler use a PRNG to randomly sample an event out of n events,
 # regardless of their level.
 class RandomSampler:
-    def __init__(self, n: int = 0):
+    def __init__(self, n: int = 0) -> None:
         self._n = n
 
     def sample(self, lvl: Level) -> bool:
         if self._n <= 0:
             return False
-        if random.randint(0, self._n) != 0:
-            return False
-        return True
+        return random.randrange(self._n) == 0
 
 
 # Often samples log every ~ 10 events.
@@ -42,12 +41,14 @@ Rarely = RandomSampler(1000)
 # BasicSampler is a sampler that will send every nth events, regardless of
 # their level.
 class BasicSampler:
-    def __init__(self, n: int = 0):
+    def __init__(self, n: int = 0) -> None:
         self.n = n
         self._counter = Int(0)
 
     def sample(self, lvl: Level) -> bool:
         n = self.n
+        if n <= 0:
+            return False
         if n == 1:
             return True
         c = self._counter.add(1)
@@ -57,9 +58,7 @@ class BasicSampler:
 # BurstSampler lets burst events pass per period then pass the decision to
 # next_sampler. If sampler is not set, all subsequent events are rejected.
 class BurstSampler:
-    def __init__(
-        self, burst: int = 0, period: int = 0, next_sampler: Sampler | None = None
-    ):
+    def __init__(self, burst: int = 0, period: int = 0, next_sampler: Sampler | None = None) -> None:
         # burst is the maximum number of event per period allowed before calling
         # next_sampler.
         self.burst = burst
@@ -73,25 +72,23 @@ class BurstSampler:
         self._reset_at = Int(0)
 
     def sample(self, lvl: Level) -> bool:
-        if self.burst > 0 and self.period > 0:
-            if self._inc() <= self.burst:
-                return True
+        if self.burst > 0 and self.period > 0 and self._inc() <= self.burst:
+            return True
         if self.next_sampler is None:
             return False
         return self.next_sampler.sample(lvl)
 
     def _inc(self) -> int:
-        micro = 100000
+        micro = 1_000_000
         now = datetime.datetime.now().timestamp() * micro
         reset_at = self._reset_at.load()
         if now > reset_at:
-            c = 1
-            self._counter.store(c)
+            self._counter.store(1)
             new_reset_at = int(now + (self.period * micro))
-            c = self._reset_at.compare_and_swap(reset_at, new_reset_at)
-        else:
-            c = self._counter.add(1)
-        return c
+            if self._reset_at.compare_and_swap(reset_at, new_reset_at):
+                return 1
+            return self._counter.add(1)
+        return self._counter.add(1)
 
 
 # LevelSampler applies a different sampler for each level.
@@ -105,19 +102,19 @@ class LevelSampler:
 
     def sample(self, lvl: Level) -> bool:
         match lvl:
-            case lvl.TraceLevel:
+            case Level.TraceLevel:
                 if self.trace_sampler is not None:
                     return self.trace_sampler.sample(lvl)
-            case lvl.DebugLevel:
+            case Level.DebugLevel:
                 if self.debug_sampler is not None:
                     return self.debug_sampler.sample(lvl)
-            case lvl.InfoLevel:
+            case Level.InfoLevel:
                 if self.info_sampler is not None:
                     return self.info_sampler.sample(lvl)
-            case lvl.WarnLevel:
+            case Level.WarnLevel:
                 if self.warn_sampler is not None:
                     return self.warn_sampler.sample(lvl)
-            case lvl.ErrorLevel:
+            case Level.ErrorLevel:
                 if self.error_sampler is not None:
                     return self.error_sampler.sample(lvl)
         return True

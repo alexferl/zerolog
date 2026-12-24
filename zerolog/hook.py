@@ -1,6 +1,9 @@
+from __future__ import annotations
+
 from abc import abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Callable, Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from .level import Level
 
@@ -11,17 +14,16 @@ if TYPE_CHECKING:
 # Hook defines an interface to a log hook.
 class Hook(Protocol):
     @abstractmethod
-    def run(self, e: "Event", level: Level, msg: str):
-        pass
+    def run(self, e: Event, level: Level, msg: str) -> None: ...
 
 
 # HookFunc is an adaptor to allow the use of an ordinary function
 # as a Hook.
 class HookFunc:
-    def __init__(self, func: Callable[["Event", Level, str], None]):
+    def __init__(self, func: Callable[[Event, Level, str], None]) -> None:
         self.func = func
 
-    def run(self, e: "Event", level: Level, message: str) -> None:
+    def run(self, e: Event, level: Level, message: str) -> None:
         self.func(e, level, message)
 
 
@@ -36,7 +38,7 @@ class LevelHook:
     error_hook: Hook | None = None
     fatal_hook: Hook | None = None
 
-    def run(self, e: "Event", lvl: Level, msg: str):
+    def run(self, e: Event, lvl: Level, msg: str) -> None:
         match lvl:
             case Level.TraceLevel:
                 if self.trace_hook is not None:

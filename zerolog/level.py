@@ -22,7 +22,7 @@ class Level(IntEnum):
     # TraceLevel defines trace log level.
     TraceLevel = -1
 
-    def string(self):
+    def string(self) -> str:
         match self:
             case self.TraceLevel:
                 return zerolog.LevelTraceValue
@@ -40,8 +40,10 @@ class Level(IntEnum):
                 return "disabled"
             case self.NoLevel:
                 return ""
+            case _:
+                return ""
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.string()
 
 
@@ -66,7 +68,7 @@ def parse_level(level_str: str) -> Level:
         case "":
             return NoLevel
         case _:
-            raise Exception(f"{level_str} is not valid")
+            raise ValueError(f"{level_str} is not valid")
 
 
 TraceLevel = Level.TraceLevel

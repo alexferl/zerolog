@@ -2,7 +2,7 @@ import threading
 
 
 class Int:
-    def __init__(self, init: int = 0):
+    def __init__(self, init: int = 0) -> None:
         self._value = init
         self._lock = threading.Lock()
 

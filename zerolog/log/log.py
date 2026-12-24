@@ -1,10 +1,12 @@
-from typing import Any, IO
+from __future__ import annotations
+
+from typing import IO, Any
 
 import zerolog
 
 
 # output duplicates the global logger and sets w as its output.
-def output(w: IO | Any) -> zerolog.Logger:
+def output(w: IO[bytes] | Any) -> zerolog.Logger:
     return zerolog.GlobalLogger.output(w)
 
 
@@ -31,7 +33,7 @@ def hook(h: zerolog.Hook) -> zerolog.Logger:
 # exc starts a new message with error level with e as a field.
 #
 # You must call msg on the returned event in order to send the event.
-def exc(e) -> zerolog.Event | None:
+def exc(e: Exception) -> zerolog.Event | None:
     return zerolog.GlobalLogger.exc(e)
 
 
@@ -94,5 +96,5 @@ def log() -> zerolog.Event | None:
 
 
 # print sends a log event using debug level and no extra field.
-def print(*args: Any):
-    return zerolog.GlobalLogger.print(args)
+def print(*args: Any) -> None:
+    return zerolog.GlobalLogger.print(*args)
