@@ -27,7 +27,7 @@ class RandomSampler:
     def sample(self, lvl: Level) -> bool:
         if self._n <= 0:
             return False
-        return random.randint(0, self._n) == 0
+        return random.randrange(self._n) == 0
 
 
 # Often samples log every ~ 10 events.

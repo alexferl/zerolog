@@ -13,6 +13,14 @@ class TestSampler(unittest.TestCase):
     def test_zero_random_sampler(self):
         self.assertFalse(RandomSampler(0).sample(Level.DebugLevel))
 
+    def test_random_sampler(self):
+        with mock.patch("zerolog.sampler.random.randrange", return_value=0) as randrange:
+            self.assertTrue(RandomSampler(5).sample(Level.DebugLevel))
+            randrange.assert_called_once_with(5)
+
+        with mock.patch("zerolog.sampler.random.randrange", return_value=1):
+            self.assertFalse(RandomSampler(5).sample(Level.DebugLevel))
+
     def test_burst_sampler_without_next_sampler(self):
         self.assertFalse(BurstSampler(0, 0).sample(Level.DebugLevel))
 
@@ -63,7 +71,6 @@ class TestSampler(unittest.TestCase):
         tests = [
             TestCase("basic_sampler_1", BasicSampler(1), 100, 100, 100),
             TestCase("basic_sampler_5", BasicSampler(5), 100, 20, 20),
-            TestCase("random_sampler", RandomSampler(5), 100, 10, 30),
             TestCase("burst_sampler", BurstSampler(20, 1), 100, 20, 20),
             TestCase("burst_sampler_next", BurstSampler(20, 1, BasicSampler(5)), 120, 40, 40),
         ]

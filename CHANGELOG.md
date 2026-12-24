@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sampling is now applied when a sampler is configured; the disabled-sampling check previously compared a function object instead of calling it.
 - `Context.exc()` now handles string, `Exception`, and `None` marshaler results consistently with `Event.exc()`.
 - `BasicSampler(0)` now returns `False` instead of raising `ZeroDivisionError`.
+- `RandomSampler(n)` now samples 1 in `n` events instead of 1 in `n + 1`.
 - Events and `ConsoleWriter` no longer seek the output stream to zero after writing, so multiple events are not overwritten and non-seekable streams work correctly.
 - `Logger.print()` and `log.print()` now handle multiple arguments consistently.
 - JSON string encoding now escapes control characters that follow non-ASCII text.
