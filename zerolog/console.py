@@ -102,8 +102,6 @@ class ConsoleWriter:
             self.format_extra(evt, self.out)
 
         self.out.write(b"\n")
-        if hasattr(self.out, "seek"):
-            self.out.seek(0)
 
         self._wrote_first_part = False
 

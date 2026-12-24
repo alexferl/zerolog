@@ -7,7 +7,7 @@ import zerolog
 from zerolog import Level, Logger
 from zerolog.context import CallerHook
 from zerolog.encoder_json import decode_if_binary_to_string
-from zerolog.hook import HookFunc
+from zerolog.hook import HookFunc, LevelHook, new_level_hook
 
 level_name_hook = HookFunc(
     lambda e, level, msg: e.str("level_name", level.string() if level != Level.NoLevel else "nolevel")
@@ -49,6 +49,64 @@ class TestCallerHook(unittest.TestCase):
         CallerHook().run(event, Level.InfoLevel, "")
 
         self.assertEqual(zerolog.CallerSkipFrameCount + 3, event.skip)
+
+
+class RecordingHook:
+    def __init__(self):
+        self.calls = []
+
+    def run(self, event, level, message):
+        self.calls.append((level, message))
+
+
+class TestLevelHook(unittest.TestCase):
+    def test_new_level_hook(self):
+        self.assertIsInstance(new_level_hook(), LevelHook)
+
+    def test_empty_hooks(self):
+        hook = LevelHook()
+        for level in [
+            Level.TraceLevel,
+            Level.DebugLevel,
+            Level.InfoLevel,
+            Level.WarnLevel,
+            Level.ErrorLevel,
+            Level.FatalLevel,
+            Level.NoLevel,
+            Level.Disabled,
+        ]:
+            hook.run(FakeEvent(), level, "")
+
+    def test_matching_hooks(self):
+        hooks = {
+            level: RecordingHook()
+            for level in [
+                Level.TraceLevel,
+                Level.DebugLevel,
+                Level.InfoLevel,
+                Level.WarnLevel,
+                Level.ErrorLevel,
+                Level.FatalLevel,
+                Level.NoLevel,
+            ]
+        }
+        hook = LevelHook(
+            no_level_hook=hooks[Level.NoLevel],
+            trace_hook=hooks[Level.TraceLevel],
+            debug_hook=hooks[Level.DebugLevel],
+            info_hook=hooks[Level.InfoLevel],
+            warn_hook=hooks[Level.WarnLevel],
+            error_hook=hooks[Level.ErrorLevel],
+            fatal_hook=hooks[Level.FatalLevel],
+        )
+
+        for level, recorder in hooks.items():
+            hook.run(FakeEvent(), level, "message")
+            self.assertEqual([(level, "message")], recorder.calls)
+
+        hook.run(FakeEvent(), Level.Disabled, "ignored")
+        for recorder in hooks.values():
+            self.assertEqual(1, len(recorder.calls))
 
 
 class TestHook(unittest.TestCase):
@@ -210,5 +268,5 @@ class TestHook(unittest.TestCase):
             out = io.BytesIO()
             log = zerolog.new(out)
             t.test(log)
-            got = decode_if_binary_to_string(out.read())
+            got = decode_if_binary_to_string(out.getvalue())
             self.assertEqual(t.want, got)

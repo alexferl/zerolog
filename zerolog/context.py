@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import builtins
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -68,13 +67,13 @@ class Context:
     # exc adds the field "exception" with serialized e to the logger context.
     def exc(self, e: Exception) -> Context:
         m = zerolog.ExceptionMarshalFunc(e)
-        match type(m):
-            case builtins.str:
-                return self.str(zerolog.ExceptionFieldName, m)
-            case Exception():
-                return self.str(zerolog.ExceptionFieldName, m)
-            case _:
-                return self.any(zerolog.ExceptionFieldName, m)
+        if m is None:
+            return self
+        if isinstance(m, str):
+            return self.str(zerolog.ExceptionFieldName, m)
+        if isinstance(m, Exception):
+            return self.str(zerolog.ExceptionFieldName, str(m))
+        return self.any(zerolog.ExceptionFieldName, m)
 
     # any adds the field key with val marshaled using reflection.
     def any(self, key: _str, val: Any) -> Context:

@@ -77,8 +77,6 @@ class Event:
             self._buf = enc.append_line_break(self._buf)
             if self._w is not None:
                 self._w.write(self._buf)
-                if hasattr(self._w, "seek"):
-                    self._w.seek(0)
 
     # func allows an anonymous function to run only if the event is enabled.
     def func(self, f: Callable[[Event], None]) -> Event:
@@ -145,7 +143,7 @@ class Event:
                 if isinstance(m, str):
                     self.str(zerolog.ExceptionStackFieldName, m)
                 elif isinstance(m, Exception):
-                    self.str(zerolog.ExceptionFieldName, str(m))
+                    return self.str(zerolog.ExceptionFieldName, str(m))
                 else:
                     self.any(zerolog.ExceptionStackFieldName, m)
 
